@@ -15,7 +15,7 @@ xstoragepass <- c("sUp3rSekritApiKeyGoesHere")
 
 PerformAuth <- function() {
   rhdr <- basicTextGatherer()
-  result <- getURL(authurl, httpheader = c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass), header = TRUE, headerfunction = rhdr$update)
+  result <- getURL(authurl, httpheader = c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass), header = TRUE, headerfunction = rhdr$update, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   storage.url <<- result.headers[1,"X-Storage-Url"]
   storage.token <<- result.headers[1,"X-Storage-Token"]
@@ -32,7 +32,7 @@ PerformAuth <- function() {
 
 GetAccountInfo <- function() {
   rhdr <- basicTextGatherer()
-  result <- getURL(storage.url, httpheader = c(storage.auth), header = TRUE, headerfunction = rhdr$update, customrequest = "HEAD")
+  result <- getURL(storage.url, httpheader = c(storage.auth), header = TRUE, headerfunction = rhdr$update, customrequest = "HEAD", .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   account.object.count <<- result.headers[1,"X-Account-Object-Count"]
   account.bytes.used <<- result.headers[1,"X-Account-Bytes-Used"]
@@ -50,7 +50,7 @@ CreateContainer <- function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, container, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 201) {
 	print(result.headers)
@@ -72,7 +72,7 @@ DeleteContainer <- function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, container, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="DELETE", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="DELETE", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 204) {
 	return(TRUE)
@@ -101,7 +101,7 @@ ListObjects <- function(container, limit=NA, prefix=NA, marker=NA, debug=FALSE) 
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, uri, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   jdata <- fromJSON(strsplit(result, "\r\n\r\n")[[1]][2])
   container.listing <<- data.frame(jdata)
@@ -126,7 +126,7 @@ GetCDNContainers <- function() {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(cdn.mgmturl, uri, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   jdata <- fromJSON(strsplit(result, "\r\n\r\n")[[1]][2])
   cdn.containers <<- data.frame(jdata)
@@ -145,7 +145,7 @@ GetContainerInfo <-function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, container, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 204) { 
 	print(result.headers)
@@ -165,7 +165,7 @@ cdnEnableContainer <-function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(cdn.mgmturl, container, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 201) {
     cdn.uri <<- result.headers[1,"X-CDN-URI"]
@@ -192,7 +192,7 @@ cdnLogRetention <-function(container, logretention=FALSE, debug=FALSE) {
   h <- getCurlHandle()
   headers <- c(storage.auth, 'x-log-retention' = logretention)
   url <- paste(cdn.mgmturl, container, sep="")
-  result <- getURL(url, httpheader=headers, header=TRUE, headerfunction=rhdr$update, customrequest="POST", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=headers, header=TRUE, headerfunction=rhdr$update, customrequest="POST", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 202) {
     cdn.uri <<- result.headers[1,"X-CDN-URI"]
@@ -211,7 +211,7 @@ GetObjectInfo <-function(container, object, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, container, object,  sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug, .opts = list(timeout = 30))
   result
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   if (getCurlInfo(h)$response.code == 200) { 
@@ -234,7 +234,7 @@ GetObject <-function(container, object, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, container, object,  sep="")
-  result <- getURLContent(url, httpheader=c(storage.auth), curl=h, verbose=debug, binary=NA)
+  result <- getURLContent(url, httpheader=c(storage.auth), curl=h, verbose=debug, binary=NA, .opts = list(timeout = 30))
   if (getCurlInfo(h)$response.code == 200) { 
 	return(result)
   } else if (getCurlInfo(h)$response.code == 404) {
@@ -257,7 +257,7 @@ testGET <-function() {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(cdn.mgmturl, uri, sep="")
-  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE)
+  result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, .opts = list(timeout = 30))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   return(result.headers)
 }
