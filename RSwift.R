@@ -9,13 +9,15 @@
 library("RCurl")
 library("rjson")
 
+timeout <- 30
+
 authurl <- c("https://auth.api.rackspacecloud.com/v1.0")
 xstorageuser <- c("testuser")
 xstoragepass <- c("sUp3rSekritApiKeyGoesHere")
 
 PerformAuth <- function() {
   rhdr <- basicTextGatherer()
-  result <- getURL(authurl, httpheader = c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass), header = TRUE, headerfunction = rhdr$update)
+  result <- getURL(authurl, httpheader = c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass), header = TRUE, headerfunction = rhdr$update, .opts = list(timeout = timeout))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   storage.url <<- result.headers[1,"X-Storage-Url"]
   storage.token <<- result.headers[1,"X-Storage-Token"]
@@ -32,7 +34,7 @@ PerformAuth <- function() {
 
 GetAccountInfo <- function() {
   rhdr <- basicTextGatherer()
-  result <- getURL(storage.url, httpheader = c(storage.auth), header = TRUE, headerfunction = rhdr$update, customrequest = "HEAD")
+  result <- getURL(storage.url, httpheader = c(storage.auth), header = TRUE, headerfunction = rhdr$update, customrequest = "HEAD", .opts = list(timeout = timeout))
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
   account.object.count <<- result.headers[1,"X-Account-Object-Count"]
   account.bytes.used <<- result.headers[1,"X-Account-Bytes-Used"]
@@ -49,6 +51,7 @@ GetAccountInfo <- function() {
 CreateContainer <- function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, container, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -71,6 +74,7 @@ CreateContainer <- function(container, debug=FALSE) {
 DeleteContainer <- function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, container, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="DELETE", curl=h, nobody=TRUE, verbose=debug)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -100,6 +104,7 @@ ListObjects <- function(container, limit=NA, prefix=NA, marker=NA, debug=FALSE) 
   uri <- paste(container, args, sep="")
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, uri, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -125,6 +130,7 @@ GetCDNContainers <- function() {
   uri <- c("/?format=json")
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(cdn.mgmturl, uri, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -144,6 +150,7 @@ GetCDNContainers <- function() {
 GetContainerInfo <-function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, container, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -164,6 +171,7 @@ GetContainerInfo <-function(container, debug=FALSE) {
 cdnEnableContainer <-function(container, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(cdn.mgmturl, container, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE, verbose=debug)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
@@ -190,6 +198,7 @@ cdnEnableContainer <-function(container, debug=FALSE) {
 cdnLogRetention <-function(container, logretention=FALSE, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   headers <- c(storage.auth, 'x-log-retention' = logretention)
   url <- paste(cdn.mgmturl, container, sep="")
   result <- getURL(url, httpheader=headers, header=TRUE, headerfunction=rhdr$update, customrequest="POST", curl=h, nobody=TRUE, verbose=debug)
@@ -210,6 +219,7 @@ cdnLogRetention <-function(container, logretention=FALSE, debug=FALSE) {
 GetObjectInfo <-function(container, object, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, container, object,  sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="HEAD", curl=h, nobody=TRUE, verbose=debug)
   result
@@ -233,6 +243,7 @@ GetObjectInfo <-function(container, object, debug=FALSE) {
 GetObject <-function(container, object, debug=FALSE) {
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(storage.url, container, object,  sep="")
   result <- getURLContent(url, httpheader=c(storage.auth), curl=h, verbose=debug, binary=NA)
   if (getCurlInfo(h)$response.code == 200) { 
@@ -256,6 +267,7 @@ testGET <-function() {
   uri <- c("/rapitest")
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
+  curlSetOpt(h, timeout = timeout)
   url <- paste(cdn.mgmturl, uri, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="PUT", curl=h, nobody=TRUE)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
