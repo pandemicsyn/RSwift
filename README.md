@@ -1,13 +1,41 @@
-The very early beginning's of R API Binding's for the Openstack Swift object storage.
-Includes some functionallity specific to Rackspace CloudFiles (CDN Operations).
- TODO: everything, should start by renaming functions. 
-PRESENT: Authentication, Getting Acccount/Container/Object Info, Retrieving a file
-RACKSPACE CLOUDFILES SPECIFIC: Getting CDN Container listing.
-CDN Enabling a container, Enabling CDN log retention.
- 
-# Sample usage: #
+RSwift: R API Bindings for OpenStack Swift Object Storage
+==========================================================
 
-    source("/Users/fhines/Documents/RSwift/RSwift.R")
+This package provides R bindings for the OpenStack Swift object storage API, with additional support for Rackspace CloudFiles specific features like CDN operations.
+
+## Dependencies
+
+Requires the following R packages:
+- RCurl
+- rjson
+
+Install with:
+```r
+install.packages(c("RCurl", "rjson"))
+```
+
+## Features
+
+- Authentication
+- Account/Container/Object information retrieval
+- Container creation and deletion
+- Object listing and retrieval
+- Rackspace CloudFiles CDN operations (container listing, enabling CDN, log retention)
+
+## TODO
+
+- Improve error handling
+- Refactor to avoid global variables
+- Add more Swift API features
+- Better documentation and examples
+
+## Installation
+
+Clone or download the repository and source the R file:
+
+```r
+source("RSwift.R")
+```
 
 #### Set your user and apikey:
     xstorageuser <- c("testuser")

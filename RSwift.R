@@ -9,40 +9,44 @@
 library("RCurl")
 library("rjson")
 
+# Helper function for HTTP requests
+swift_request <- function(url, method="GET", headers=c(), debug=FALSE) {
+  rhdr <- basicTextGatherer()
+  h <- getCurlHandle()
+  result <- getURL(url, httpheader=headers, header=TRUE, headerfunction=rhdr$update, customrequest=method, curl=h, nobody=ifelse(method=="HEAD", TRUE, FALSE), verbose=debug)
+  result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
+  code <- getCurlInfo(h)$response.code
+  return(list(result=result, headers=result.headers, code=code))
+}
+
 authurl <- c("https://auth.api.rackspacecloud.com/v1.0")
 xstorageuser <- c("testuser")
 xstoragepass <- c("sUp3rSekritApiKeyGoesHere")
 
+#' Authenticate with the Swift service
+#' @return TRUE if authentication successful, FALSE otherwise
 PerformAuth <- function() {
-  rhdr <- basicTextGatherer()
-  result <- getURL(authurl, httpheader = c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass), header = TRUE, headerfunction = rhdr$update)
-  result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
-  storage.url <<- result.headers[1,"X-Storage-Url"]
-  storage.token <<- result.headers[1,"X-Storage-Token"]
-  storage.auth <<- result.headers[1,"X-Auth-Token"]
-  cdn.mgmturl <<- result.headers[1, "X-CDN-Management-Url"]
-  
-  #need exception handling
-  if(exists("storage.url")) {
-  	return(TRUE)
+  req <- swift_request(authurl, "GET", c('x-storage-user' = xstorageuser, 'x-storage-pass' = xstoragepass))
+  if (req$code == 204) {
+    storage.url <<- req$headers[1,"X-Storage-Url"]
+    storage.token <<- req$headers[1,"X-Storage-Token"]
+    storage.auth <<- req$headers[1,"X-Auth-Token"]
+    cdn.mgmturl <<- req$headers[1, "X-CDN-Management-Url"]
+    return(TRUE)
   } else {
-  	return(FALSE)	
+    return(FALSE)
   }
 }
 
 GetAccountInfo <- function() {
-  rhdr <- basicTextGatherer()
-  result <- getURL(storage.url, httpheader = c(storage.auth), header = TRUE, headerfunction = rhdr$update, customrequest = "HEAD")
-  result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
-  account.object.count <<- result.headers[1,"X-Account-Object-Count"]
-  account.bytes.used <<- result.headers[1,"X-Account-Bytes-Used"]
-  account.container.count <<- result.headers[1,"X-Account-Container-Count"]
-  
-  #need exception handling
-  if(exists("account.bytes.used")) {
-  	return(TRUE)
+  req <- swift_request(storage.url, "HEAD", c(storage.auth))
+  if (req$code == 204) {
+    account.object.count <<- req$headers[1,"X-Account-Object-Count"]
+    account.bytes.used <<- req$headers[1,"X-Account-Bytes-Used"]
+    account.container.count <<- req$headers[1,"X-Account-Container-Count"]
+    return(TRUE)
   } else {
-  	return(FALSE)
+    return(FALSE)
   }
 }
 
@@ -87,56 +91,57 @@ DeleteContainer <- function(container, debug=FALSE) {
 }
 
 ListObjects <- function(container, limit=NA, prefix=NA, marker=NA, debug=FALSE) {
-  args <- c("/?format=json")
-  if (is.na(marker)) {
-  		print(marker)
-  }
-  if (is.na(limit)) {
-  		print(marker)
-  }
-  if (is.na(prefix)) {
-  		print(marker)
-  }
-  uri <- paste(container, args, sep="")
+  uri <- paste(container, "?format=json", sep="")
+  if (!is.na(limit)) uri <- paste(uri, "&limit=", limit, sep="")
+  if (!is.na(prefix)) uri <- paste(uri, "&prefix=", prefix, sep="")
+  if (!is.na(marker)) uri <- paste(uri, "&marker=", marker, sep="")
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(storage.url, uri, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
-  jdata <- fromJSON(strsplit(result, "\r\n\r\n")[[1]][2])
-  container.listing <<- data.frame(jdata)
-  if (getCurlInfo(h)$response.code == 200) { 
-	print(result)
-	return(TRUE)
+  if (getCurlInfo(h)$response.code == 200) {
+    jdata <- try(fromJSON(strsplit(result, "\r\n\r\n")[[1]][2]), silent=TRUE)
+    if (inherits(jdata, "try-error")) {
+      print("Failed to parse JSON")
+      return(FALSE)
+    }
+    container.listing <<- data.frame(jdata)
+    if (debug) print(result)
+    return(TRUE)
   } else if (getCurlInfo(h)$response.code == 204) {
-  	print("204 Container Empty")
-  	return(TRUE)
+    if (debug) print("204 Container Empty")
+    return(TRUE)
   } else if (getCurlInfo(h)$response.code == 404) {
-  	print("404 Container Not Found")
-  	return(FALSE)
+    if (debug) print("404 Container Not Found")
+    return(FALSE)
   } else {
-  	print(paste("Request failed, encountered:", getCurlInfo(h)$response.code))
-  	return(FALSE)
+    if (debug) print(paste("Request failed, encountered:", getCurlInfo(h)$response.code))
+    return(FALSE)
   }
 }
 
 #just sets cdn.containers to the data.frame of the json result
-GetCDNContainers <- function() {
+GetCDNContainers <- function(debug=FALSE) {
   uri <- c("/?format=json")
   rhdr <- basicTextGatherer()
   h <- getCurlHandle()
   url <- paste(cdn.mgmturl, uri, sep="")
   result <- getURL(url, httpheader=c(storage.auth), header=TRUE, headerfunction=rhdr$update, customrequest="GET", curl=h, nobody=FALSE)
   result.headers <- read.dcf(textConnection(paste(rhdr$value(NULL)[-1], collapse="")))
-  jdata <- fromJSON(strsplit(result, "\r\n\r\n")[[1]][2])
-  cdn.containers <<- data.frame(jdata)
-  #need exception handling
   if(getCurlInfo(h)$response.code == 200) {
+    jdata <- try(fromJSON(strsplit(result, "\r\n\r\n")[[1]][2]), silent=TRUE)
+    if (inherits(jdata, "try-error")) {
+      if (debug) print("Failed to parse JSON")
+      return(FALSE)
+    }
+    cdn.containers <<- data.frame(jdata)
   	return(TRUE)
   } else if (getCurlInfo(h)$response.code == 204) {
-  	print("204 No CDN Enabled Containers")
+  	if (debug) print("204 No CDN Enabled Containers")
   	return(TRUE)
   } else {
+  	if (debug) print(paste("Request failed, encountered:", getCurlInfo(h)$response.code))
   	return(FALSE)
   }
 }
